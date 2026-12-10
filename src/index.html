@@ -15,8 +15,8 @@
       <div class="sync"><span>Dane zapisują się na tym komputerze</span></div>
     </div>
     <div class="actions">
-      <button class="btn" id="updCat">Aktualizuj katalog</button>
-      <input type="file" id="catFile" accept=".html,text/html" class="sr">
+      <button class="btn" id="updCat" title="Wczytaj eksport messages.html z Telegrama albo plik Excel .xlsx">Aktualizuj katalog</button>
+      <input type="file" id="catFile" accept=".html,text/html,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr">
       <button class="btn primary" id="openMsg">Wiadomość do hurtowni</button>
     </div>
     <section class="tally" id="tally" aria-label="Podsumowanie"></section>
@@ -131,6 +131,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="parser.js"></script>
+<script src="xlsx.js"></script>
 <script src="catalog.js"></script>
 <script src="app.js"></script>
 </body>

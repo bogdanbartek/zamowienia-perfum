@@ -275,21 +275,31 @@ $('#clist').addEventListener('click',e=>{const b=e.target.closest('[data-add]');
 /* catalog update */
 $('#updCat').addEventListener('click',()=>$('#catFile').click());
 $('#catFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const txt=await f.text();const doc=new DOMParser().parseFromString(txt,'text/html');const r=parseCatalog(doc);
-    if(r.items.length<10){toast('W tym pliku nie znalazłem katalogu. Wrzuć eksport messages.html z kanału.');return}
-    const oldK=new Set(CAT.map(i=>mk(i.id))),newK=new Set(r.items.map(i=>mk(i.id)));
-    const added=[...newK].filter(k=>!oldK.has(k)).length,gone=[...oldK].filter(k=>!newK.has(k)).length;
-    // podejrzanie mały plik (np. eksport tylko kilku ostatnich wiadomości) - nie podmieniaj bez pytania
-    if(r.items.length<CAT.length*0.7&&!await ask(`Nowy katalog ma ${r.items.length} pozycji, a obecny ${CAT.length}. Z listy zniknie ${gone} perfum.\n\nCzy to na pewno pełny eksport kanału?`,'Podmień katalog'))return;
-    C={warehouse:r.warehouse||C.warehouse,items:r.items.map(i=>[i.raw,i.g,i.t?1:0,i.p?1:0]),updatedAt:new Date().toISOString(),nw:[...newK].filter(k=>!oldK.has(k))};
-    ui.nw=false;
-    buildCat();const moved=relink();saveCatalog();renderAll();
-    const pr=problems(),who=[...new Set(pr.gone.map(x=>x.p.name))];
-    toast(`Katalog zaktualizowany: ${CAT.length} pozycji, ${added} nowych, ${gone} zniknęło.`
-      +(moved?` ${moved} poz. w zamówieniach dopasowano do nowych nazw.`:'')
-      +(pr.gone.length?` W zamówieniach brakuje ${pr.gone.length} poz. (${who.join(', ')}), oznaczone na czerwono.`:'')
-      +(pr.diff.length?` ${pr.diff.length} poz. ma w katalogu inny rodzaj lub dopłatę.`:''),pr.gone.length||pr.diff.length?12000:4000);
-  }catch(err){toast('Nie udało się odczytać pliku. Sprawdź, czy to eksport HTML z Telegrama.')}});
+  const isX=/\.xlsx$/i.test(f.name);let r;
+  if(/\.xls$/i.test(f.name)){toast('Stary format .xls nie jest obsługiwany. Otwórz plik w Excelu i zapisz jako .xlsx.',6000);return}
+  try{
+    if(isX)r=catalogFromSheets(await readXlsx(await f.arrayBuffer()));
+    else{const txt=await f.text();r=parseCatalog(new DOMParser().parseFromString(txt,'text/html'))}
+  }catch(err){toast(isX?'Nie udało się odczytać pliku xlsx. '+(err&&err.message||''):'Nie udało się odczytać pliku. Sprawdź, czy to eksport HTML z Telegrama.',6000);return}
+  if(isX&&!r.items.length){toast('W tym arkuszu nie znalazłem perfum. Nazwy powinny być w kolumnie „Nazwa” albo w pierwszej kolumnie z tekstem.',7000);return}
+  if(!isX&&r.items.length<10){toast('W tym pliku nie znalazłem katalogu. Wrzuć eksport messages.html z kanału albo plik .xlsx.');return}
+  await applyCatalog(r,isX?'arkusz':'eksport kanału');});
+
+async function applyCatalog(r,src){
+  const oldK=new Set(CAT.map(i=>mk(i.id))),newK=new Set(r.items.map(i=>mk(i.id)));
+  const added=[...newK].filter(k=>!oldK.has(k)).length,gone=[...oldK].filter(k=>!newK.has(k)).length;
+  // podejrzanie mały plik (np. eksport tylko kilku ostatnich wiadomości) - nie podmieniaj bez pytania
+  if(r.items.length<CAT.length*0.7&&!await ask(`Nowy katalog ma ${r.items.length} pozycji, a obecny ${CAT.length}. Z listy zniknie ${gone} perfum.\n\nCzy to na pewno pełny ${src}?`,'Podmień katalog'))return;
+  C={warehouse:r.warehouse||C.warehouse,items:r.items.map(i=>[i.raw,i.g,i.t?1:0,i.p?1:0]),updatedAt:new Date().toISOString(),nw:[...newK].filter(k=>!oldK.has(k))};
+  ui.nw=false;
+  buildCat();const moved=relink();saveCatalog();renderAll();
+  const pr=problems(),who=[...new Set(pr.gone.map(x=>x.p.name))];
+  toast(`Katalog zaktualizowany: ${CAT.length} pozycji, ${added} nowych, ${gone} zniknęło.`
+    +(r.noG?` ${r.noG} poz. bez podanej płci (oznaczone jako unisex lub zgadnięte z nazwy).`:'')
+    +(moved?` ${moved} poz. w zamówieniach dopasowano do nowych nazw.`:'')
+    +(pr.gone.length?` W zamówieniach brakuje ${pr.gone.length} poz. (${who.join(', ')}), oznaczone na czerwono.`:'')
+    +(pr.diff.length?` ${pr.diff.length} poz. ma w katalogu inny rodzaj lub dopłatę.`:''),pr.gone.length||pr.diff.length||r.noG?12000:4000);
+}
 
 /* eksport / import osób: plik .json do przesłania wspólnikowi */
 const EXP='zamowienia-perfum-osoby';
